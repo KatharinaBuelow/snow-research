@@ -73,12 +73,24 @@ print('Output will be stored in : ', plotdir)
 # prepare dataframe:
 #--------------------------------------------
 
-df['height'].replace('0','500', inplace=True)
-df['height'].replace('1','1000', inplace=True)
-df['height'].replace('2','1500', inplace=True)
-df['height'].replace('3','2000', inplace=True)
-df['height'].replace('4','2500', inplace=True)
-df['height'].replace('5','3000', inplace=True)
+# Assign back explicitly so the height conversion also works with pandas Copy-on-Write.
+#df['height'] = df['height'].replace({
+#    '0': '500',
+#    '1': '1000',
+#    '2': '1500',
+#    '3': '2000',
+#    '4': '2500',
+#    '5': '3000',
+#})
+
+df['height'] = df['height'].replace({
+    '0': '<500 m',
+    '1': '500-\n1000 m',
+    '2': '1000-\n1500 m',
+    '3': '1500-\n2000 m',
+    '4': '2000-\n2500 m',
+    '5': '>2500 m',
+})
 
 df['exp_n']=df['exp']
 

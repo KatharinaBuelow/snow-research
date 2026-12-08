@@ -9,6 +9,7 @@ import pandas as pd
 import seaborn as sns
 from cmcrameri import cm
 from matplotlib import markers
+from matplotlib.patches import Patch
 
 
 def boxplot_single_exp_region(sel1r, plotdir, title,region, e, var):
@@ -212,8 +213,10 @@ def boxplot_all_exp_regions_timeslices_grid(
         'rcp26': cm.roma(1.00),
         'rcp85-1971-2000': cm.grayC(0.8),
     }
-    yorder = ['3000', '2500', '2000', '1500', '1000', '500']
-    hueorder = ['rcp85', 'rcp45', 'rcp26', 'rcp85-1971-2000']
+    #yorder = ['3000', '2500', '2000', '1500', '1000', '500']
+    yorder = ['>2500 m', '2000-\n2500 m', '1500-\n2000 m', '1000-\n1500 m', '500-\n1000 m', '<500 m']
+    #hueorder = ['rcp85', 'rcp45', 'rcp26', 'rcp85-1971-2000']
+    hueorder = [ 'rcp85-1971-2000', 'rcp26', 'rcp45', 'rcp85']
 
     if len(regions) != len(region_titles):
         raise ValueError('regions and region_titles must have the same length')
@@ -261,6 +264,7 @@ def boxplot_all_exp_regions_timeslices_grid(
                 palette=my_cols,
                 linewidth=0.3,
                 edgecolor='gray',
+                marker='o',
                 hue_order=hueorder,
                 hue='experiment',
                 ax=ax,
@@ -276,22 +280,20 @@ def boxplot_all_exp_regions_timeslices_grid(
                 hue='experiment',
                 palette=my_cols,
                 linewidth=0.6,
-                boxprops=dict(alpha=0.8, linewidth=0.6),
+                boxprops=dict(alpha=0.6, linewidth=0.7),
                 whiskerprops=dict(linewidth=0.6),
                 capprops=dict(linewidth=0.6),
-                medianprops=dict(linewidth=0.6),
+                medianprops=dict(linewidth=1.0, color='black'),
                 ax=ax,
             )
-
             for patch in box_ax.patches:
-                patch.set_alpha(0.8)
-
+                patch.set_edgecolor(patch.get_facecolor()[:3])  # RGB only, no alpha
             for spine in ax.spines.values():
                 spine.set_linewidth(0.6)
 
             ax.grid(True)
             ax.tick_params(bottom=False)
-            ax.tick_params(axis='y', labelsize=12)
+            ax.tick_params(axis='y', labelsize=10)
             ax.tick_params(axis='x', labelsize=12)
 
             # Capture legend once, then remove per-axis legends.
@@ -304,7 +306,7 @@ def boxplot_all_exp_regions_timeslices_grid(
             if row_idx == 0:
                 ax.set_title(t, fontsize=12)
             if col_idx == 0:
-                ax.set_ylabel('height [m]', fontsize=12)
+                ax.set_ylabel('',fontsize=10)
                 ax.text(
                     -0.26,
                     0.5,
@@ -314,7 +316,7 @@ def boxplot_all_exp_regions_timeslices_grid(
                     va='center',
                     ha='center',
                     fontsize=12,
-                )
+                 )
             else:
                 ax.set_ylabel('')
                 ax.tick_params(axis='y', labelleft=False)
@@ -341,22 +343,221 @@ def boxplot_all_exp_regions_timeslices_grid(
 
     #fig.suptitle(title, fontsize=18, y=0.995)
     if legend_handles is not None and legend_labels is not None:
+        legend_handles = [
+            Patch(facecolor=my_cols[label], alpha=0.5)
+            for label in legend_labels[:4]
+        ]
         fig.legend(
-            legend_handles[:4],
+            legend_handles,
             legend_labels[:4],
             # place legend below the axes area
             loc='lower center',
             ncol=4,
             bbox_to_anchor=(0.55, +0.035),
             fontsize=12,
-            markerscale=2,
+            handlelength=2.5,
+            handleheight=1.5,
             frameon=False,
         )
 
-    OutFile = os.path.join(plotdir, f'Boxplot_{var}_ALLREGIONS_ALLTIMES.png')
+    OutFile = os.path.join(plotdir, f'New_Boxplot_{var}_ALLREGIONS_ALLTIMES.png')
     print('Plot will be : ', OutFile)
     # reserve space at the bottom for the legend
     plt.tight_layout(rect=[0, 0.06, 1, 1])
-    plt.savefig(OutFile, bbox_inches='tight')
+    plt.savefig(OutFile, bbox_inches='tight', dpi=1200)
+
+    return
+
+
+def boxplot_diff_all_exp_regions_timeslices_grid(
+    df_neu,
+    plotdir,
+    title,
+    regions,
+    region_titles,
+    times,
+    var,
+):
+    """Create one figure with rows=regions and cols=time slices.
+
+    Parameters
+    ----------
+    df_neu : pandas.DataFrame
+        Must contain columns: 'height', 'region', 'timeslice', 'experiment', and `var`.
+        Should include future time slices with experiments rcp26/rcp45/rcp85.
+    # df_hist_rcp85 : pandas.DataFrame
+    #     Historical baseline to be added to every time slice column.
+    #     Must contain same columns as `df_neu` but with experiment 'rcp85-1971-2000'.
+    plotdir : str
+        Output directory.
+    title : str
+        Figure title.
+    regions : list[str]
+        Region codes (row order).
+    region_titles : list[str]
+        Human-readable region names (same length as regions).
+    times : list[str] | tuple[str, ...]
+        Time slice labels (column order), e.g. ('2021-2050','2069-2098').
+    var : str
+        Variable name plotted on x-axis (must be a column in the input frames).
+    """
+
+    my_cols = {
+        'rcp85': cm.roma(0.00),
+        'rcp45': cm.lajolla(0.7),
+        'rcp26': cm.roma(1.00),
+    }
+    #yorder = ['3000', '2500', '2000', '1500', '1000', '500']
+    yorder = ['>2500 m', '2000-\n2500 m', '1500-\n2000 m', '1000-\n1500 m', '500-\n1000 m', '<500 m']
+    #hueorder = ['rcp85', 'rcp45', 'rcp26', 'rcp85-1971-2000']
+    hueorder = [ 'rcp26', 'rcp45', 'rcp85']
+
+    if len(regions) != len(region_titles):
+        raise ValueError('regions and region_titles must have the same length')
+
+    nrows = len(regions)
+    ncols = len(times)
+    # A4 page size in inches (matplotlib uses inches for figsize)
+    a4_portrait = (8.27, 11.69)
+    a4_landscape = (11.69, 8.27)
+    figsize = a4_landscape if ncols > nrows else a4_portrait
+
+    fig, axes = plt.subplots(nrows=nrows, ncols=ncols, figsize=figsize, sharex=True, sharey=True)
+    if nrows == 1 and ncols == 1:
+        axes = np.array([[axes]])
+    elif nrows == 1:
+        axes = np.array([axes])
+    elif ncols == 1:
+        axes = np.array([[ax] for ax in axes])
+
+    legend_handles = None
+    legend_labels = None
+
+    for col_idx, t in enumerate(times):
+        selc = df_neu.loc[df_neu['timeslice'] == t]
+        #sel = pd.concat([selc, df_hist_rcp85], ignore_index=True)
+
+        for row_idx, (region, region_name) in enumerate(zip(regions, region_titles)):
+            ax = axes[row_idx, col_idx]
+            sel_region = selc.loc[selc['region'] == region]
+
+            if sel_region.empty:
+                ax.set_axis_off()
+                ax.text(0.5, 0.5, f'No data\n{region_name} / {t}', ha='center', va='center', transform=ax.transAxes)
+                continue
+
+            sns.stripplot(
+                x=var,
+                y='height',
+                data=sel_region,
+                dodge=True,
+                alpha=0.9,
+                jitter=0.3,
+                size=1,
+                order=yorder,
+                palette=my_cols,
+                linewidth=0.3,
+                edgecolor='gray',
+                marker='o',
+                hue_order=hueorder,
+                hue='experiment',
+                ax=ax,
+            )
+
+            box_ax = sns.boxplot(
+                x=var,
+                y='height',
+                data=sel_region,
+                whis=np.inf,
+                order=yorder,
+                hue_order=hueorder,
+                hue='experiment',
+                palette=my_cols,
+                linewidth=0.6,
+                boxprops=dict(alpha=0.6, linewidth=0.7),
+                whiskerprops=dict(linewidth=0.6),
+                capprops=dict(linewidth=0.6),
+                medianprops=dict(linewidth=1.0, color='black'),
+                ax=ax,
+            )
+            for patch in box_ax.patches:
+                patch.set_edgecolor(patch.get_facecolor()[:3])  # RGB only, no alpha
+            for spine in ax.spines.values():
+                spine.set_linewidth(0.6)
+
+            ax.grid(True)
+            ax.tick_params(bottom=False)
+            ax.tick_params(axis='y', labelsize=10)
+            ax.tick_params(axis='x', labelsize=12)
+
+            # Capture legend once, then remove per-axis legends.
+            if legend_handles is None:
+                legend_handles, legend_labels = ax.get_legend_handles_labels()
+            leg = ax.get_legend()
+            if leg is not None:
+                leg.remove()
+
+            if row_idx == 0:
+                ax.set_title(t, fontsize=12)
+            if col_idx == 0:
+                ax.set_ylabel('',fontsize=10)
+                ax.text(
+                    -0.26,
+                    0.5,
+                    region_name,
+                    transform=ax.transAxes,
+                    rotation=90,
+                    va='center',
+                    ha='center',
+                    fontsize=12,
+                 )
+            else:
+                ax.set_ylabel('')
+                ax.tick_params(axis='y', labelleft=False)
+
+            if row_idx == nrows - 1:
+                if var == 'sca':
+                    ax.set_xlabel('snow cover fraction [%]', fontsize=14)
+                elif var == 'snw':
+                    ax.set_xlabel('change in swe [%] to 1971-2000', fontsize=14)
+                elif var == 'snowday':
+                    ax.set_xlabel('change in snow days [days/month]', fontsize=14)
+                else:
+                    ax.set_xlabel(var, fontsize=14)
+            else:
+                ax.set_xlabel('')
+                ax.tick_params(axis='x', labelbottom=False)
+
+            if var == 'sca':
+                ax.set_xlim(0, 100)
+            elif var == 'snw':
+                ax.set_xlim(-100, 10)
+            elif var == 'snowday':
+                ax.set_xlim(-20, 2)
+
+    #fig.suptitle(title, fontsize=18, y=0.995)
+    if legend_handles is not None and legend_labels is not None:
+        legend_handles = [
+            Patch(facecolor=my_cols[label], alpha=0.5)
+            for label in legend_labels[:4]
+        ]
+        fig.legend(
+            legend_handles,
+            legend_labels[:3],
+            # place legend below the axes area
+            loc='lower center',
+            ncol=4,
+            bbox_to_anchor=(0.55, +0.035),
+            fontsize=12,
+            handlelength=2.5,
+            handleheight=1.5,
+            frameon=False,
+        )
+
+    OutFile = os.path.join(plotdir, f'Pro_Diff_Boxplot_{var}_ALLREGIONS_ALLTIMES.png')
+    print('Plot will be : ', OutFile)
+    # reserve space at the bottom for the legend
+    plt.tight_layout(rect=[0, 0.06, 1, 1])
+    plt.savefig(OutFile, bbox_inches='tight', dpi=1200)
 
     return
